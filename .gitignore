@@ -1,0 +1,19 @@
+node_modules/
+.env
+.DS_Store
+npm-debug.log*
+*.log
+.vscode/
+pin-cache.json
+pin-cache.json.tmp
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# ESP32 firmware tarball (build artifact for hardware setup)
+luckey-esp32-bridge.tar.gz
+
+# Local firmware secrets. Templates (config.example.h) stay tracked.
+config.h

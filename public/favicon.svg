@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Luckey">
+  <rect width="64" height="64" rx="14" fill="#0B1B33"/>
+  <g fill="#FFFFFF">
+    <!-- stem + top bar -->
+    <rect x="28.2" y="8.5" width="3.8" height="30" rx="0.3"/>
+    <rect x="23.2" y="8.5" width="13.8" height="3" rx="0.3"/>
+    <!-- upper arms -->
+    <polygon points="30.1,18.8 16.8,12.6 18.6,9.8 31.5,16.4"/>
+    <polygon points="30.2,16.6 49.0,10.4 50.6,13.2 31.6,19.2"/>
+    <!-- lower legs (stop above the brand dot) -->
+    <polygon points="30.0,27.5 13.5,44.0 16.8,46.6 31.8,29.6"/>
+    <polygon points="30.2,27.8 48.8,44.8 45.5,47.2 28.8,29.8"/>
+    <!-- brand dot -->
+    <circle cx="32" cy="35.5" r="3.6"/>
+  </g>
+</svg>

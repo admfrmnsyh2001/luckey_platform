@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Masuk · M-STAY</title>
+  <link rel="icon" href="/favicon.ico?v=20260921t" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=20260921t" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink: #111;
+      --ivory: #f8f5ef;
+      --gold: #c9a84c;
+      --gold-soft: #e8d6b3;
+      --gold-deep: #9a7a2e;
+      color: var(--ink);
+      font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(900px 520px at 8% -8%, rgba(201, 168, 76, 0.16), transparent 58%),
+        radial-gradient(700px 420px at 100% 0%, rgba(232, 214, 179, 0.35), transparent 55%),
+        linear-gradient(180deg, #fff 0%, var(--ivory) 55%, #f3efe6 100%);
+    }
+    body.is-platform {
+      background: radial-gradient(900px 600px at 100% -10%, rgba(22,163,74,.16), transparent 60%), #f5faf7;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .login-card {
+      width: min(100% - 32px, 400px);
+      margin: auto;
+      padding: 32px;
+      border: 1px solid rgba(201, 168, 76, 0.32);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow: 0 24px 48px -16px rgba(17, 17, 17, 0.14), 0 0 0 1px rgba(201, 168, 76, 0.08);
+    }
+    body.is-platform .login-card {
+      border-color: #eaeaea;
+      border-radius: 16px;
+      background: #fff;
+      box-shadow: 0 24px 48px -16px rgba(0,0,0,.14);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+    .brand img.logo-luckey {
+      width: min(100%, 200px);
+      height: auto;
+      max-height: 64px;
+      object-fit: contain;
+      background: transparent;
+      border-radius: 0;
+      padding: 0;
+    }
+    .brand img.logo-mstay {
+      width: 120px;
+      height: 120px;
+      object-fit: contain;
+      border-radius: 18px;
+      background: #ffffff;
+      padding: 6px;
+      border: 1px solid rgba(201, 168, 76, 0.4);
+      box-shadow: 0 0 0 4px rgba(201, 168, 76, 0.1);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      text-align: center;
+      font-family: "Fraunces", Georgia, serif;
+      font-weight: 560;
+      letter-spacing: -0.02em;
+    }
+    body.is-platform h1 { font-family: inherit; font-weight: 700; }
+    .lead { margin: 0 0 24px; color: #5c5c5c; text-align: center; font-size: 14px; }
+    label { display: block; margin-bottom: 16px; font-size: 13px; font-weight: 600; }
+    input {
+      width: 100%;
+      margin-top: 6px;
+      padding: 11px 12px;
+      border: 1px solid rgba(201, 168, 76, 0.28);
+      border-radius: 10px;
+      font: inherit;
+      background: #fff;
+    }
+    input:focus {
+      outline: 2px solid rgba(201, 168, 76, 0.35);
+      border-color: var(--gold);
+    }
+    body.is-platform input {
+      border: 1px solid #eaeaea;
+      border-radius: 8px;
+    }
+    body.is-platform input:focus { outline: 2px solid rgba(22,163,74,.25); border-color: #16a34a; }
+    button.primary {
+      width: 100%;
+      margin-top: 8px;
+      padding: 11px 16px;
+      border: 1px solid rgba(201, 168, 76, 0.45);
+      border-radius: 10px;
+      background: linear-gradient(180deg, #2e2e2e, #111);
+      color: #f8f5ef;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 700;
+      box-shadow: inset 0 1px 0 rgba(201, 168, 76, 0.22);
+    }
+    button.primary:hover {
+      background: linear-gradient(180deg, #3a3a3a, #1a1a1a);
+      border-color: var(--gold);
+    }
+    body.is-platform button.primary {
+      border: 0;
+      border-radius: 8px;
+      background: #15803d;
+      box-shadow: none;
+    }
+    body.is-platform button.primary:hover { background: #166534; }
+    button.primary:disabled { opacity: .65; cursor: wait; }
+    #error {
+      min-height: 20px;
+      margin: 14px 0 0;
+      color: #b33b2e;
+      font-size: 13px;
+      text-align: center;
+    }
+    body:not(.is-platform) .login-card {
+      background: linear-gradient(180deg, #fdfcf9 0%, #f9f6ef 100%);
+    }
+    .welcome-title {
+      margin: 0 0 24px;
+      font-size: 26px;
+      line-height: 1.15;
+    }
+    .welcome-title .brand-accent {
+      display: block;
+      color: var(--gold);
+      font-size: 30px;
+      font-weight: 600;
+    }
+    .field {
+      position: relative;
+      display: block;
+      margin-top: 6px;
+    }
+    .field input {
+      margin-top: 0;
+      padding-left: 40px;
+    }
+    .field.has-toggle input { padding-right: 44px; }
+    .field input::placeholder { color: #a39e94; }
+    .field-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      width: 18px;
+      height: 18px;
+      color: var(--gold-deep);
+      pointer-events: none;
+    }
+    .field-toggle {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      width: 34px;
+      height: 34px;
+      padding: 7px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #5c5c5c;
+      cursor: pointer;
+    }
+    .field-toggle:hover { color: var(--ink); }
+    .field-icon svg,
+    .field-toggle svg { width: 100%; height: 100%; }
+    button.primary .arrow {
+      margin-left: 8px;
+      color: var(--gold);
+    }
+    .site-foot {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: auto;
+      padding: 12px 16px 16px;
+    }
+    .site-foot-logo {
+      display: block;
+      height: 22px;
+      width: auto;
+    }
+    .site-foot-note {
+      margin: 0;
+      font-size: 12px;
+      color: #8a857a;
+    }
+  </style>
+</head>
+<body>
+  <main class="login-card" id="card"></main>
+  <footer class="site-foot">
+    <img class="site-foot-logo" src="/svt-logo.png" alt="SVT" width="69" height="30" />
+    <p class="site-foot-note">Luckey connected to Simplo by SVT &copy;2026</p>
+  </footer>
+  <script>
+    const card = document.querySelector('#card');
+    const path = location.pathname || '';
+    const params = new URLSearchParams(location.search);
+    // Platform Luckey hanya lewat /superadmin/login (bukan dari login M-STAY)
+    const isPlatform =
+      path.startsWith('/superadmin') || params.get('mode') === 'platform';
+
+    // Legacy ?mode=platform → URL superadmin
+    if (params.get('mode') === 'platform' && !path.startsWith('/superadmin')) {
+      const next = params.get('next');
+      const q = next ? `?next=${encodeURIComponent(next)}` : '';
+      location.replace('/superadmin/login' + q);
+    }
+
+    const ICONS = {
+      user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg>',
+      lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>',
+      eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>',
+      eyeOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-2.9 3.8M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="m3 3 18 18"/></svg>',
+    };
+
+    function renderForm() {
+      document.body.classList.toggle('is-platform', isPlatform);
+      document.title = isPlatform ? 'Masuk · Luckey Superadmin' : 'Masuk · M-STAY';
+      const fav = document.querySelector('link[rel="icon"]');
+      if (fav) {
+        fav.href = isPlatform ? '/favicon-32.png?v=20260921t' : '/mstay_logo.jpeg';
+        fav.type = isPlatform ? 'image/png' : 'image/jpeg';
+      }
+
+      card.innerHTML = isPlatform
+        ? `
+        <div class="brand">
+          <img class="logo-luckey" src="/luckey-svt.png?v=20260921r" alt="Luckey" />
+        </div>
+        <h1>Superadmin Luckey</h1>
+        <p class="lead">Masuk dengan akun platform Luckey</p>
+        <form id="login-form">
+          <label>Username<input id="username" name="username" autocomplete="username" required autofocus placeholder="admin" /></label>
+          <label>Password<input id="password" name="password" type="password" autocomplete="current-password" required /></label>
+          <button class="primary" id="submit" type="submit">Masuk</button>
+          <div id="error" role="alert"></div>
+        </form>`
+        : `
+        <div class="brand">
+          <img class="logo-mstay" src="/mstay_logo.jpeg" alt="M-STAY" />
+        </div>
+        <h1 class="welcome-title">Selamat Datang di <span class="brand-accent">M-STAY</span></h1>
+        <form id="login-form">
+          <label>Username
+            <span class="field">
+              <span class="field-icon" aria-hidden="true">${ICONS.user}</span>
+              <input id="username" name="username" autocomplete="username" required autofocus placeholder="username" />
+            </span>
+          </label>
+          <label>Password
+            <span class="field has-toggle">
+              <span class="field-icon" aria-hidden="true">${ICONS.lock}</span>
+              <input id="password" name="password" type="password" autocomplete="current-password" required placeholder="••••••••" />
+              <button class="field-toggle" id="toggle-password" type="button" aria-label="Tampilkan password">${ICONS.eyeOff}</button>
+            </span>
+          </label>
+          <button class="primary" id="submit" type="submit">Masuk<span class="arrow" aria-hidden="true">→</span></button>
+          <div id="error" role="alert"></div>
+        </form>`;
+
+      const toggle = document.querySelector('#toggle-password');
+      if (toggle) {
+        const pwd = document.querySelector('#password');
+        toggle.addEventListener('click', () => {
+          const show = pwd.type === 'password';
+          pwd.type = show ? 'text' : 'password';
+          toggle.innerHTML = show ? ICONS.eye : ICONS.eyeOff;
+          toggle.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+        });
+      }
+
+      const form = document.querySelector('#login-form');
+      const submit = document.querySelector('#submit');
+      const error = document.querySelector('#error');
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        error.textContent = '';
+        submit.disabled = true;
+        try {
+          const response = await fetch('/api/login', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              username: document.querySelector('#username').value,
+              password: document.querySelector('#password').value,
+              mode: isPlatform ? 'platform' : 'property',
+            }),
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || result.ok === false) {
+            throw new Error(result.error || 'Gagal masuk.');
+          }
+          const nextRaw = params.get('next') || '';
+          const fallback = isPlatform ? '/superadmin' : '/admin';
+          const next =
+            nextRaw.startsWith('/') && !nextRaw.startsWith('//')
+              ? nextRaw
+              : fallback;
+          window.location.replace(next);
+        } catch (err) {
+          error.textContent = err.message;
+        } finally {
+          submit.disabled = false;
+        }
+      });
+    }
+
+    renderForm();
+  </script>
+</body>
+</html>

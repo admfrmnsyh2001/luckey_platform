@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Check-in · M-STAY Reception</title>
+  <link rel="icon" href="/favicon.ico?v=20260921t" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=20260921t" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260921t" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f7f9fc;
+      --bg-elev: #ffffff;
+      --line: #d7e0ea;
+      --text: #0b1b33;
+      --mute: #4a5d73;
+      --faint: #7a8a9c;
+      --ok: #16a34a;
+      --bad: #dc2626;
+      --warn: #d97706;
+      --gold: #0b1b33;
+      --font: "DM Sans", system-ui, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+    }
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background-color: #f7f9fc;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 12% 8%, rgba(0, 136, 248, 0.10), transparent 55%),
+        radial-gradient(ellipse 70% 45% at 92% 88%, rgba(11, 27, 51, 0.06), transparent 50%),
+        linear-gradient(180deg, #ffffff 0%, #f4f7fb 42%, #eef3f8 100%);
+    }
+
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 16px;
+      padding: 14px 28px 0;
+      border-bottom: 0;
+    }
+    .top-meta {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      color: var(--mute);
+      font-size: 13px;
+    }
+    .top-meta time {
+      font-variant-numeric: tabular-nums;
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--text);
+    }
+    .top-meta a {
+      color: var(--mute);
+      font-size: 12px;
+      text-decoration: none;
+    }
+    .top-meta a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+
+    .stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 48px 48px;
+    }
+    .stage.is-detail {
+      align-items: flex-start;
+      justify-content: center;
+      padding-top: 28px;
+    }
+
+    .hero[hidden], .result:not(.is-visible) { display: none !important; }
+
+    /* Standby — komposisi kiosk: logo di atas, kamera fokus di tengah */
+    .hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      width: min(560px, 92vw);
+      text-align: center;
+    }
+    .hero-logo-slot {
+      position: relative;
+      width: min(210px, 48vw);
+      padding: 4px;
+    }
+    .hero-logo-slot::before {
+      content: '';
+      position: absolute;
+      inset: -18px;
+      border-radius: 999px;
+      background:
+        radial-gradient(circle at 50% 35%, rgba(197, 157, 77, 0.18), transparent 62%);
+      filter: blur(8px);
+      pointer-events: none;
+    }
+    .hero-logo {
+      position: relative;
+      display: block;
+      width: 100%;
+      height: auto;
+      object-fit: contain;
+      background: transparent;
+      padding: 0;
+      filter: drop-shadow(0 10px 20px rgba(15, 23, 42, 0.08));
+    }
+    .headline {
+      margin: 0;
+      font-size: clamp(1.45rem, 2.6vw, 1.85rem);
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      line-height: 1.15;
+      color: var(--text);
+    }
+    .headline-sub {
+      margin: 0;
+      font-size: 14px;
+      color: var(--mute);
+      line-height: 1.4;
+    }
+    .scan-meta {
+      display: inline-flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+    .scan-meta span {
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #35506d;
+      background: rgba(255, 255, 255, 0.68);
+      border: 1px solid rgba(53, 80, 109, 0.15);
+      border-radius: 999px;
+      padding: 5px 10px;
+      backdrop-filter: blur(3px);
+    }
+    .panel-core {
+      width: 100%;
+      display: grid;
+      gap: 10px;
+      padding: 14px;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      box-shadow: 0 16px 34px rgba(11, 27, 51, 0.08);
+      backdrop-filter: blur(4px);
+    }
+    .sub {
+      margin: 0;
+      color: var(--mute);
+      font-size: 15px;
+      max-width: 34rem;
+      line-height: 1.5;
+    }
+
+    .btn {
+      border: 0;
+      border-radius: 14px;
+      padding: 16px 20px;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      background: #0b1b33;
+      color: #fff;
+    }
+    .btn.btn-ghost {
+      background: transparent;
+      color: var(--mute);
+      border: 1px solid var(--line);
+    }
+    .btn.btn-ghost:hover { color: var(--text); }
+
+    .handheld {
+      display: grid;
+      gap: 6px;
+      text-align: left;
+    }
+    .handheld label {
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--faint);
+      font-weight: 600;
+    }
+    .handheld input {
+      width: 100%;
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      background: #fff;
+      border-radius: 14px;
+      padding: 14px 16px;
+      font: inherit;
+      font-size: 15px;
+      color: var(--text);
+    }
+    .handheld input:focus {
+      outline: 2px solid rgba(11, 27, 51, 0.35);
+      outline-offset: 1px;
+    }
+    .cam-box {
+      display: block;
+      width: 100%;
+      margin-top: 4px;
+      border-radius: 22px;
+      overflow: hidden;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      background: #0b1b33;
+      position: relative;
+      aspect-ratio: 4 / 3;
+      box-shadow: 0 18px 40px rgba(11, 27, 51, 0.12);
+    }
+    .cam-box video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transform: none;
+    }
+    .cam-box .cam-frame {
+      position: absolute;
+      inset: 18%;
+      border: 2px solid rgba(232, 201, 106, 0.85);
+      border-radius: 12px;
+      pointer-events: none;
+      box-shadow: 0 0 0 999px rgba(0,0,0,0.28);
+    }
+    .cam-box .cam-note {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 10px;
+      margin: 0;
+      font-size: 12px;
+      color: rgba(255,255,255,0.85);
+      text-align: center;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.6);
+      pointer-events: none;
+    }
+    .cam-error {
+      display: none;
+      margin-top: 10px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(185, 28, 28, 0.25);
+      background: rgba(185, 28, 28, 0.08);
+      color: #991b1b;
+      font-size: 14px;
+      line-height: 1.45;
+      text-align: left;
+    }
+    .cam-error.is-visible { display: grid; gap: 10px; }
+    .cam-error .btn { width: fit-content; padding: 10px 14px; font-size: 14px; }
+
+    /* Detail setelah scan — scroll vertikal */
+    .result.is-visible {
+      display: grid;
+      gap: 22px;
+      width: min(640px, 100%);
+      text-align: left;
+    }
+    .sheet-head {
+      display: grid;
+      gap: 6px;
+    }
+    .sheet-kicker {
+      margin: 0;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--faint);
+      font-weight: 600;
+    }
+    .result.is-bad .sheet-kicker { color: var(--bad); }
+    .sheet-title {
+      margin: 0;
+      font-size: clamp(2rem, 5vw, 2.8rem);
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      line-height: 1.05;
+    }
+    .sheet-sub {
+      margin: 0;
+      color: var(--mute);
+      font-size: 15px;
+      line-height: 1.45;
+    }
+
+    .block {
+      display: grid;
+      gap: 12px;
+    }
+    .block-title {
+      margin: 0;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--faint);
+      font-weight: 600;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .move-section {
+      display: grid;
+      gap: 14px;
+      padding: 18px 16px 16px;
+      border-radius: 16px;
+      border: 1px solid rgba(11, 27, 51, 0.14);
+      background: #fff;
+      box-shadow: 0 10px 28px rgba(11, 27, 51, 0.06);
+    }
+    .move-section h3 {
+      margin: 0;
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      color: var(--text);
+    }
+    .move-section .lead {
+      margin: -6px 0 0;
+      color: var(--mute);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .move-section .btn {
+      width: 100%;
+      margin-top: 2px;
+    }
+
+    .kv {
+      display: grid;
+      gap: 10px;
+    }
+    .kv-row {
+      display: grid;
+      grid-template-columns: 120px minmax(0, 1fr);
+      gap: 12px;
+      align-items: start;
+    }
+    .kv-row .k {
+      font-size: 13px;
+      color: var(--faint);
+      padding-top: 1px;
+    }
+    .kv-row .v {
+      font-size: 15px;
+      color: var(--text);
+      line-height: 1.4;
+      word-break: break-word;
+    }
+    .kv-row .v.mono {
+      font-family: var(--mono);
+      font-size: 14px;
+      letter-spacing: 0.04em;
+    }
+
+    .room-assign {
+      display: grid;
+      gap: 8px;
+    }
+    .room-assign label {
+      font-size: 13px;
+      color: var(--mute);
+    }
+    .room-assign select {
+      appearance: none;
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--text);
+      font: inherit;
+      font-size: 16px;
+      font-weight: 600;
+    }
+    .room-assign select:focus {
+      outline: none;
+      border-color: var(--gold);
+    }
+    .room-assign .hint-sm {
+      margin: 0;
+      font-size: 13px;
+      color: var(--faint);
+    }
+
+    .photos {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .photo {
+      display: grid;
+      gap: 8px;
+    }
+    .photo span {
+      font-size: 12px;
+      color: var(--faint);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .photo a, .photo .ph {
+      display: block;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      background: #000;
+      aspect-ratio: 4 / 3;
+    }
+    .photo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .photo .empty {
+      display: grid;
+      place-items: center;
+      height: 100%;
+      color: var(--faint);
+      font-size: 13px;
+    }
+
+    .pin-block {
+      display: grid;
+      gap: 4px;
+    }
+    .pin-block .lbl {
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--faint);
+      font-weight: 600;
+    }
+    .pin-block .val {
+      font-family: var(--mono);
+      font-size: clamp(2rem, 5vw, 2.6rem);
+      font-weight: 600;
+      letter-spacing: 0.22em;
+      color: var(--gold);
+    }
+
+    .sheet-foot {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-top: 8px;
+      position: sticky;
+      bottom: 0;
+      padding-bottom: 8px;
+      background: linear-gradient(180deg, transparent, rgba(247,249,252,0.96) 28%);
+    }
+    .sheet-foot .btn { padding: 14px 22px; border-radius: 12px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+    .sheet-foot .btn-ghost {
+      background: transparent;
+      color: var(--mute);
+      border: 1px solid var(--line);
+    }
+    .sheet-foot .btn-ghost:hover { color: var(--text); }
+    .sheet-foot .btn:disabled { opacity: 0.55; cursor: wait; }
+
+    .site-foot {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 8px 16px 14px;
+    }
+    .site-foot-logo {
+      display: block;
+      height: 22px;
+      width: auto;
+    }
+    .site-foot-note {
+      margin: 0;
+      font-size: 12px;
+      color: var(--faint);
+    }
+
+    @media (max-width: 720px) {
+      .top { padding: 14px 16px; }
+      .stage { padding: 28px 20px 40px; }
+      .hero { width: min(100%, 92vw); gap: 14px; }
+      .hero-logo-slot { width: min(148px, 40vw); }
+      .panel-core {
+        padding: 10px;
+        border-radius: 18px;
+      }
+      .headline-sub { font-size: 13px; }
+      .kv-row { grid-template-columns: 1fr; gap: 2px; }
+      .photos { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="top-meta">
+      <time id="clock">—</time>
+      <a href="/admin">Admin</a>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="hero" id="scan-panel">
+      <div class="hero-logo-slot">
+        <img class="hero-logo" src="/mstay_logo2.png" alt="M-STAY" />
+      </div>
+      <h1 class="headline">Scan QR Check-In</h1>
+      <p class="headline-sub">Arahkan QR tamu ke area kuning untuk verifikasi otomatis.</p>
+      <div class="scan-meta">
+        <span>Auto Scan Aktif</span>
+        <span>Kamera Live</span>
+      </div>
+      <section class="panel-core">
+        <div class="handheld">
+          <label for="handheld-scan">Scanner handheld</label>
+          <input
+            id="handheld-scan"
+            type="text"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="Tembak QR di sini"
+          />
+        </div>
+        <div class="cam-box" id="cam-box">
+          <video id="cam-video" playsinline muted></video>
+          <div class="cam-frame" aria-hidden="true"></div>
+          <p class="cam-note">Arahkan QR ke kotak kuning</p>
+        </div>
+        <div class="cam-error" id="cam-error" role="alert">
+          <span id="cam-error-text">Kamera belum siap</span>
+          <button type="button" class="btn" id="cam-retry">Nyalakan kamera</button>
+        </div>
+      </section>
+    </div>
+
+    <section class="result" id="result" aria-live="polite"></section>
+  </main>
+  <footer class="site-foot">
+    <img class="site-foot-logo" src="/svt-logo.png" alt="SVT" width="69" height="30" />
+    <p class="site-foot-note">Luckey connected to Simplo by SVT &copy;2026</p>
+  </footer>
+
+  <script src="/reception/jsQR.min.js"></script>
+  <script>
+    const SCAN_COOLDOWN_MS = 2500;
+
+    const els = {
+      stage: document.querySelector('#stage'),
+      scanPanel: document.querySelector('#scan-panel'),
+      result: document.querySelector('#result'),
+      camBox: document.querySelector('#cam-box'),
+      camVideo: document.querySelector('#cam-video'),
+      camError: document.querySelector('#cam-error'),
+      camErrorText: document.querySelector('#cam-error-text'),
+      camRetry: document.querySelector('#cam-retry'),
+      handheld: document.querySelector('#handheld-scan'),
+      clock: document.querySelector('#clock'),
+    };
+
+    let busy = false;
+    let lastToken = '';
+    let lastAt = 0;
+    let camStream = null;
+    let camRaf = 0;
+    let camCanvas = null;
+    let camCtx = null;
+    let camStarting = false;
+
+    function tickClock() {
+      els.clock.textContent = new Date().toLocaleString('id-ID', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      });
+    }
+    tickClock();
+    setInterval(tickClock, 1000);
+
+    async function api(path, opts = {}) {
+      const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : 90_000;
+      const { timeoutMs: _t, ...fetchOpts } = opts;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      let res;
+      try {
+        res = await fetch(path, {
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', ...(fetchOpts.headers || {}) },
+          ...fetchOpts,
+          signal: ctrl.signal,
+        });
+      } catch (e) {
+        if (e && (e.name === 'AbortError' || /aborted/i.test(String(e.message || '')))) {
+          const err = new Error(
+            'Check-in terlalu lama (smartlock tidak respons). Sentuh keypad lock, pastikan bridge online, lalu coba lagi.'
+          );
+          err.status = 504;
+          err.code = 'client_timeout';
+          throw err;
+        }
+        throw e;
+      } finally {
+        clearTimeout(timer);
+      }
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json.ok === false) {
+        const err = new Error(json.error || `Gagal (${res.status})`);
+        err.status = res.status;
+        err.code = json.code || null;
+        throw err;
+      }
+      return json.data;
+    }
+
+    function setStatus(_text, _kind = '') {
+      // Status pill dihapus dari UI reception.
+    }
+
+    function showCamError(msg) {
+      if (!els.camError) return;
+      if (els.camErrorText) els.camErrorText.textContent = msg || 'Kamera belum siap';
+      els.camError.classList.add('is-visible');
+    }
+
+    function hideCamError() {
+      if (els.camError) els.camError.classList.remove('is-visible');
+    }
+
+    function beep(ok = true) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.connect(g);
+        g.connect(ctx.destination);
+        o.frequency.value = ok ? 880 : 220;
+        g.gain.value = 0.04;
+        o.start();
+        setTimeout(() => { o.stop(); ctx.close(); }, ok ? 120 : 280);
+      } catch (_) {}
+    }
+
+    function stopCamera() {
+      if (camRaf) {
+        cancelAnimationFrame(camRaf);
+        camRaf = 0;
+      }
+      if (camStream) {
+        camStream.getTracks().forEach((t) => t.stop());
+        camStream = null;
+      }
+      if (els.camVideo) {
+        els.camVideo.srcObject = null;
+      }
+    }
+
+    function tickCamera() {
+      if (!camStream || busy || els.scanPanel.hidden) {
+        camRaf = 0;
+        return;
+      }
+      const video = els.camVideo;
+      if (
+        video
+        && video.readyState >= 2
+        && typeof jsQR === 'function'
+      ) {
+        const w = video.videoWidth;
+        const h = video.videoHeight;
+        if (w && h) {
+          if (!camCanvas) {
+            camCanvas = document.createElement('canvas');
+            camCtx = camCanvas.getContext('2d', { willReadFrequently: true });
+          }
+          if (camCanvas.width !== w || camCanvas.height !== h) {
+            camCanvas.width = w;
+            camCanvas.height = h;
+          }
+          camCtx.drawImage(video, 0, 0, w, h);
+          const imageData = camCtx.getImageData(0, 0, w, h);
+          const code = jsQR(imageData.data, w, h, {
+            inversionAttempts: 'attemptBoth',
+          });
+          if (code && code.data) {
+            stopCamera();
+            handleToken(code.data, { force: true });
+            return;
+          }
+        }
+      }
+      camRaf = requestAnimationFrame(tickCamera);
+    }
+
+    async function startCamera() {
+      if (camStream || camStarting || busy || els.scanPanel.hidden) return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showCamError('Browser tidak mendukung kamera');
+        return;
+      }
+      if (typeof jsQR !== 'function') {
+        showCamError('Library QR belum termuat');
+        return;
+      }
+      camStarting = true;
+      hideCamError();
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          },
+        });
+        if (busy || els.scanPanel.hidden) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        camStream = stream;
+        els.camVideo.srcObject = stream;
+        await els.camVideo.play();
+        hideCamError();
+        if (!camRaf) camRaf = requestAnimationFrame(tickCamera);
+      } catch (err) {
+        stopCamera();
+        const msg = /NotAllowed|Permission/i.test(String(err && err.name))
+          ? 'Izin kamera ditolak — izinkan akses kamera di browser'
+          : (err && err.message) || 'Gagal buka kamera';
+        showCamError(msg);
+      } finally {
+        camStarting = false;
+      }
+    }
+
+    function normalizeToken(raw) {
+      let t = String(raw || '').trim();
+      if (!t) return '';
+      try {
+        if (/^https?:\/\//i.test(t)) {
+          const u = new URL(t);
+          t = u.searchParams.get('qr_token')
+            || u.searchParams.get('token')
+            || u.pathname.split('/').filter(Boolean).pop()
+            || t;
+        }
+      } catch (_) {}
+      return t.trim();
+    }
+
+    function statusLabel(s) {
+      return ({
+        pending_payment: 'Menunggu bayar',
+        awaiting_confirmation: 'Menunggu konfirmasi',
+        paid: 'Siap check-in',
+        checked_in: 'Sudah check-in',
+        checked_out: 'Sudah check-out',
+        cancelled: 'Dibatalkan',
+      })[s] || s;
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function fmtDay(ms) {
+      if (!ms) return '—';
+      return new Date(Number(ms)).toLocaleDateString('id-ID', {
+        day: 'numeric', month: 'short', year: 'numeric',
+      });
+    }
+
+    function fmtRp(n) {
+      return new Intl.NumberFormat('id-ID', {
+        style: 'currency', currency: 'IDR', maximumFractionDigits: 0,
+      }).format(Number(n) || 0);
+    }
+
+    function kv(label, value, { mono = false } = {}) {
+      if (value == null || value === '') return '';
+      return (
+        `<div class="kv-row">` +
+        `<div class="k">${escapeHtml(label)}</div>` +
+        `<div class="v${mono ? ' mono' : ''}">${escapeHtml(String(value))}</div>` +
+        `</div>`
+      );
+    }
+
+    function showScanUi() {
+      stopCamera();
+      els.result.className = 'result';
+      els.result.innerHTML = '';
+      els.scanPanel.hidden = false;
+      els.stage.classList.remove('is-detail');
+      busy = false;
+      setStatus('Siap scan', 'is-ok');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (els.handheld) els.handheld.value = '';
+      startCamera();
+      focusHandheld();
+    }
+
+    function focusHandheld() {
+      if (!els.handheld || els.scanPanel.hidden || document.hidden) return;
+      els.handheld.focus({ preventScroll: true });
+    }
+
+    function submitHandheld() {
+      if (!els.handheld) return;
+      const raw = els.handheld.value.replace(/[\r\n]/g, '').trim();
+      els.handheld.value = '';
+      if (!raw || busy) return;
+      handleToken(raw);
+    }
+
+    function guestPhotosHtml(token, info) {
+      if (!info.has_ktp && !info.has_selfie) return '';
+      const q = encodeURIComponent(token);
+      const ktp = info.has_ktp
+        ? `<a class="ph" href="/api/customer/reception/guest-photo?qr_token=${q}&kind=ktp" target="_blank" rel="noopener">` +
+          `<img src="/api/customer/reception/guest-photo?qr_token=${q}&kind=ktp" alt="KTP" /></a>`
+        : `<div class="ph"><div class="empty">Tidak ada</div></div>`;
+      const selfie = info.has_selfie
+        ? `<a class="ph" href="/api/customer/reception/guest-photo?qr_token=${q}&kind=selfie" target="_blank" rel="noopener">` +
+          `<img src="/api/customer/reception/guest-photo?qr_token=${q}&kind=selfie" alt="Selfie" /></a>`
+        : `<div class="ph"><div class="empty">Tidak ada</div></div>`;
+      return (
+        `<div class="block">` +
+        `<p class="block-title">Dokumen</p>` +
+        `<div class="photos">` +
+        `<div class="photo"><span>KTP</span>${ktp}</div>` +
+        `<div class="photo"><span>Foto diri</span>${selfie}</div>` +
+        `</div></div>`
+      );
+    }
+
+    function paymentProofHtml(token, info) {
+      if (!info.has_payment_proof) {
+        return (
+          `<div class="block"><p class="block-title">Bukti transfer</p>` +
+          `<p class="sheet-sub">Tidak ada bukti transfer.</p></div>`
+        );
+      }
+      const q = encodeURIComponent(token);
+      const note = info.payment_proof_note
+        ? kv('Catatan', info.payment_proof_note)
+        : '';
+      return (
+        `<div class="block">` +
+        `<p class="block-title">Bukti transfer</p>` +
+        `<div class="photos" style="grid-template-columns:1fr">` +
+        `<div class="photo"><span>Upload tamu</span>` +
+        `<a class="ph" href="/api/customer/reception/payment-proof?qr_token=${q}" target="_blank" rel="noopener">` +
+        `<img src="/api/customer/reception/payment-proof?qr_token=${q}" alt="Bukti transfer" /></a>` +
+        `</div></div>` +
+        (note ? `<div class="kv">${note}</div>` : '') +
+        `</div>`
+      );
+    }
+
+    function guestBlockHtml(info) {
+      const rows = [
+        kv('Nama', info.guest_name),
+        kv('Email', info.guest_email),
+        kv('HP', info.guest_phone),
+        kv('NIK', info.guest_nik, { mono: true }),
+        kv('Alamat', info.guest_address),
+      ].filter(Boolean).join('');
+      if (!rows) return '';
+      return `<div class="block"><p class="block-title">Data diri</p><div class="kv">${rows}</div></div>`;
+    }
+
+    function stayBlockHtml(info) {
+      const rows = [
+        kv('Tipe', info.room_type_label),
+        kv('Kamar', info.room_number ? `No. ${info.room_number}` : 'Pilih saat check-in'),
+        kv('Menginap', `${fmtDay(info.check_in_at)} → ${fmtDay(info.check_out_at)}`),
+        kv('Durasi', info.nights != null ? `${info.nights} malam` : null),
+        kv('Total', info.amount != null ? fmtRp(info.amount) : null),
+        kv('Booking', info.id != null ? `#${info.id}` : null, { mono: true }),
+      ].filter(Boolean).join('');
+      return `<div class="block"><p class="block-title">Booking</p><div class="kv">${rows}</div></div>`;
+    }
+
+    function roomChoiceLabel(r) {
+      const booked = r.status === 'booked';
+      const base = r.number
+        ? `No. ${escapeHtml(String(r.number))}${r.name ? ' · ' + escapeHtml(r.name) : ''}`
+        : escapeHtml(r.name || `Kamar #${r.id}`);
+      return booked ? `${base} · Booked` : base;
+    }
+
+    function roomChoiceOption(r, selectedId) {
+      const booked = r.status === 'booked';
+      const sel = !booked && Number(selectedId) === Number(r.id) ? ' selected' : '';
+      const dis = booked ? ' disabled' : '';
+      return `<option value="${escapeHtml(String(r.id))}"${sel}${dis}>${roomChoiceLabel(r)}</option>`;
+    }
+
+    function roomAssignHtml(rooms, selectedId) {
+      const opts = ['<option value="">— Pilih nomor kamar —</option>']
+        .concat((rooms || []).map((r) => roomChoiceOption(r, selectedId)))
+        .join('');
+      return (
+        `<div class="block">` +
+        `<p class="block-title">Assign kamar</p>` +
+        `<div class="room-assign">` +
+        `<label for="assign-room">Nomor kamar untuk tamu ini</label>` +
+        `<select id="assign-room">${opts}</select>` +
+        `<p class="hint-sm">Kamar Booked tetap tampil dan tidak bisa dipilih. Setelah cocok, pilih kamar kosong lalu submit — PIN & nomor kamar dikirim ke email tamu.</p>` +
+        `</div></div>`
+      );
+    }
+
+    function showPanel({
+      ok = true,
+      kicker,
+      title,
+      subtitle,
+      info = null,
+      pin = null,
+      detail = null,
+      mode,
+      token = null,
+      rooms = null,
+    }) {
+      stopCamera();
+      busy = true;
+      els.scanPanel.hidden = true;
+      els.stage.classList.add('is-detail');
+      els.result.className = `result is-visible ${ok ? 'is-ok' : 'is-bad'}`;
+
+      const parts = [
+        `<div class="sheet-head">` +
+          `<p class="sheet-kicker">${escapeHtml(kicker)}</p>` +
+          `<h2 class="sheet-title">${escapeHtml(title)}</h2>` +
+          (subtitle ? `<p class="sheet-sub">${escapeHtml(subtitle)}</p>` : '') +
+        `</div>`,
+      ];
+
+      if (info) {
+        parts.push(stayBlockHtml(info));
+        parts.push(guestBlockHtml(info));
+        if (token) {
+          parts.push(paymentProofHtml(token, info));
+          parts.push(guestPhotosHtml(token, info));
+        }
+      }
+
+      if (mode === 'verify') {
+        parts.push(roomAssignHtml(rooms, info && info.room_id));
+      }
+
+      if (mode === 'move') {
+        parts.push(moveRoomHtml(rooms, info && info.room_id));
+      }
+
+      if (pin) {
+        parts.push(
+          `<div class="block"><p class="block-title">Akses</p>` +
+          `<p class="sheet-sub">PIN dikirim ke email tamu, tidak ditampilkan di sini.</p></div>`
+        );
+      }
+
+      if (detail) {
+        parts.push(`<p class="sheet-sub">${escapeHtml(detail)}</p>`);
+      }
+
+      if (mode === 'verify') {
+        parts.push(
+          `<div class="sheet-foot">` +
+          `<button type="button" class="btn" id="submit-checkin">Submit check-in</button>` +
+          `<button type="button" class="btn btn-ghost" id="again">Batal</button>` +
+          `</div>`
+        );
+      } else if (mode === 'move') {
+        parts.push(
+          `<div class="sheet-foot">` +
+          `<button type="button" class="btn btn-ghost" id="again">Scan lagi</button>` +
+          `</div>`
+        );
+      } else if (mode === 'done' && ok) {
+        parts.push(
+          `<div class="sheet-foot">` +
+          `<button type="button" class="btn" id="again">Scan lagi</button>` +
+          `<a class="btn btn-ghost" id="home" href="/reception">Beranda</a>` +
+          `</div>`
+        );
+      } else {
+        parts.push(
+          `<div class="sheet-foot">` +
+          `<button type="button" class="btn" id="again">Scan lagi</button>` +
+          `</div>`
+        );
+      }
+
+      els.result.innerHTML = parts.join('');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      const again = document.querySelector('#again');
+      if (again) again.onclick = () => showScanUi();
+      const submit = document.querySelector('#submit-checkin');
+      if (submit && token) {
+        submit.onclick = () => confirmCheckIn(token, submit, info);
+      }
+      const moveBtn = document.querySelector('#move-room');
+      if (moveBtn && token) {
+        moveBtn.onclick = () => confirmMoveRoom(token, moveBtn, info);
+      }
+    }
+
+    function moveRoomHtml(rooms, currentId) {
+      const choices = (rooms || []).filter((r) => Number(r.id) !== Number(currentId));
+      const open = choices.filter((r) => r.status !== 'booked');
+      const opts = ['<option value="">— Pilih kamar tujuan —</option>']
+        .concat(choices.map((r) => roomChoiceOption(r)))
+        .join('');
+      const empty = choices.length
+        ? (open.length
+          ? ''
+          : `<p class="hint-sm">Kamar lain dengan tipe yang sama sudah Booked.</p>`)
+        : `<p class="hint-sm">Tidak ada kamar lain dengan tipe yang sama untuk tanggal ini.</p>`;
+      return (
+        `<section class="move-section">` +
+        `<h3>Pindah kamar</h3>` +
+        `<p class="lead">Ada kendala di kamar ini? Pilih kamar lain dengan tipe yang sama.</p>` +
+        `<div class="room-assign">` +
+        `<label for="assign-room">Kamar tujuan</label>` +
+        `<select id="assign-room"${open.length ? '' : ' disabled'}>${opts}</select>` +
+        empty +
+        `</div>` +
+        `<button type="button" class="btn" id="move-room">Pindah kamar</button>` +
+        `</section>`
+      );
+    }
+
+    async function confirmMoveRoom(token, btn, prevInfo) {
+      const sel = document.querySelector('#assign-room');
+      const roomId = sel ? Number(sel.value) : null;
+      let note = document.querySelector('#assign-err');
+      if (!note) {
+        note = document.createElement('p');
+        note.id = 'assign-err';
+        note.className = 'sheet-sub';
+        sel?.parentElement?.appendChild(note);
+      }
+      if (!roomId) {
+        beep(false);
+        note.style.color = 'var(--bad)';
+        note.textContent = 'Pilih kamar tujuan dulu.';
+        if (sel) sel.focus();
+        return;
+      }
+      note.textContent = '';
+      btn.disabled = true;
+      btn.textContent = 'Memindahkan…';
+      try {
+        const data = await api('/api/customer/reception/move-room', {
+          method: 'POST',
+          body: JSON.stringify({ qr_token: token, room_id: roomId }),
+          timeoutMs: 100_000,
+        });
+        beep(true);
+        showPanel({
+          ok: true,
+          kicker: 'Pindah kamar',
+          title: data.room_number ? `Kamar ${data.room_number}` : 'Kamar dipindahkan',
+          subtitle: data.guest_name || (prevInfo && prevInfo.guest_name) || '',
+          info: { ...(prevInfo || {}), ...data },
+          detail: data.move_warning
+            || 'Nomor kamar dan PIN baru dikirim ke email tamu. PIN kamar lama tidak berlaku.',
+          mode: 'done',
+          token,
+        });
+      } catch (err) {
+        beep(false);
+        btn.disabled = false;
+        btn.textContent = 'Pindah kamar';
+        note.style.color = 'var(--bad)';
+        note.textContent = err.message || 'Pindah kamar gagal';
+      }
+    }
+
+    async function confirmCheckIn(token, btn, prevInfo) {
+      const sel = document.querySelector('#assign-room');
+      const roomId = sel ? Number(sel.value) : null;
+      if (!roomId) {
+        beep(false);
+        let errEl = document.querySelector('#assign-err');
+        if (!errEl) {
+          errEl = document.createElement('p');
+          errEl.id = 'assign-err';
+          errEl.className = 'sheet-sub';
+          errEl.style.color = 'var(--bad)';
+          sel?.parentElement?.appendChild(errEl);
+        }
+        errEl.textContent = 'Pilih nomor kamar dulu sebelum submit.';
+        if (sel) sel.focus();
+        return;
+      }
+      const errEl = document.querySelector('#assign-err');
+      if (errEl) errEl.remove();
+      btn.disabled = true;
+      btn.textContent = 'Memproses…';
+      try {
+        const data = await api('/api/customer/reception/check-in', {
+          method: 'POST',
+          body: JSON.stringify({ qr_token: token, room_id: roomId }),
+          timeoutMs: 100_000,
+        });
+        beep(true);
+        showPanel({
+          ok: true,
+          kicker: 'Berhasil',
+          title: data.room_number ? `Kamar ${data.room_number}` : 'Check-in berhasil',
+          subtitle: data.guest_name || '',
+          info: { ...prevInfo, ...data },
+          detail: 'Nomor kamar & PIN dikirim ke email tamu.',
+          mode: 'done',
+          token,
+        });
+      } catch (err) {
+        beep(false);
+        btn.disabled = false;
+        btn.textContent = 'Submit check-in';
+        let errEl2 = document.querySelector('#assign-err');
+        if (!errEl2) {
+          errEl2 = document.createElement('p');
+          errEl2.id = 'assign-err';
+          errEl2.className = 'sheet-sub';
+          errEl2.style.color = 'var(--bad)';
+          sel?.parentElement?.appendChild(errEl2);
+        }
+        errEl2.textContent = err.message || 'Check-in gagal';
+      }
+    }
+
+    async function handleToken(raw, { force = false } = {}) {
+      const token = normalizeToken(raw);
+      if (!token) return;
+      const now = Date.now();
+      if (!force && (busy || (token === lastToken && now - lastAt < SCAN_COOLDOWN_MS))) {
+        return;
+      }
+      lastToken = token;
+      lastAt = now;
+      busy = true;
+      setStatus('Memverifikasi QR…');
+
+      try {
+        const info = await api(
+          '/api/customer/reception/lookup?qr_token=' + encodeURIComponent(token)
+        );
+
+        if (info.status === 'checked_in') {
+          let rooms = [];
+          try {
+            rooms = await api(
+              '/api/customer/reception/assignable-rooms?qr_token=' +
+                encodeURIComponent(token)
+            );
+          } catch (_) {
+            rooms = [];
+          }
+          beep(true);
+          showPanel({
+            ok: true,
+            kicker: 'Sudah check-in',
+            title: info.room_number ? `Kamar ${info.room_number}` : 'Sudah check-in',
+            subtitle: info.guest_name || '',
+            info,
+            mode: 'move',
+            token,
+            rooms,
+          });
+          setStatus('Siap pindah kamar', 'is-ok');
+          return;
+        }
+
+        if (info.status !== 'paid') {
+          beep(false);
+          showPanel({
+            ok: false,
+            kicker: 'Belum bisa',
+            title: statusLabel(info.status),
+            subtitle: info.guest_name || '',
+            info,
+            detail: 'Booking belum siap check-in (belum lunas / QR belum aktif).',
+            mode: 'error',
+            token,
+          });
+          return;
+        }
+
+        let rooms = [];
+        try {
+          rooms = await api(
+            '/api/customer/reception/assignable-rooms?qr_token=' +
+              encodeURIComponent(token)
+          );
+        } catch (_) {
+          rooms = [];
+        }
+
+        beep(true);
+        showPanel({
+          ok: true,
+          kicker: 'Verifikasi',
+          title: info.guest_name || 'Siap check-in',
+          subtitle: 'Cek data diri & bukti transfer, pilih kamar, lalu submit.',
+          info,
+          mode: 'verify',
+          token,
+          rooms,
+        });
+        setStatus('Siap assign & check-in', 'is-ok');
+      } catch (err) {
+        beep(false);
+        showPanel({
+          ok: false,
+          kicker: 'Gagal',
+          title: 'QR tidak valid',
+          detail: err.message || 'Token tidak dikenali',
+          mode: 'error',
+        });
+      }
+    }
+
+    els.camRetry.addEventListener('click', () => {
+      startCamera();
+      focusHandheld();
+    });
+
+    if (els.handheld) {
+      els.handheld.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== 'Tab') return;
+        if (!els.handheld.value.trim()) return;
+        e.preventDefault();
+        submitHandheld();
+      });
+      els.handheld.addEventListener('input', () => {
+        if (!/[\r\n]/.test(els.handheld.value)) return;
+        submitHandheld();
+      });
+      els.handheld.addEventListener('blur', () => {
+        if (els.scanPanel.hidden || document.hidden) return;
+        setTimeout(() => {
+          if (els.scanPanel.hidden || document.hidden) return;
+          const ae = document.activeElement;
+          if (ae && ae !== document.body && ae !== els.handheld && els.scanPanel.contains(ae)) return;
+          focusHandheld();
+        }, 80);
+      });
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        stopCamera();
+        return;
+      }
+      if (!busy && !els.scanPanel.hidden) {
+        startCamera();
+        focusHandheld();
+      }
+    });
+
+    setStatus('Siap scan', 'is-ok');
+    const presetToken = new URLSearchParams(location.search).get('qr_token');
+    if (presetToken) {
+      handleToken(presetToken, { force: true });
+    } else {
+      startCamera();
+      focusHandheld();
+    }
+  </script>
+</body>
+</html>
