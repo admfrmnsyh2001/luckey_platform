@@ -2622,9 +2622,9 @@ function buildRouter(deps) {
       );
       const totalFiltered = sumAmount(filteredPayments);
 
-      // Group payments by method (for the breakdown card).
+      // Group the filtered payments so the breakdown matches the range.
       const byMethod = {};
-      for (const p of allPayments) {
+      for (const p of filteredPayments) {
         const k = p.method || '(tanpa metode)';
         byMethod[k] = (byMethod[k] || 0) + (Number(p.amount) || 0);
       }
@@ -2632,9 +2632,9 @@ function buildRouter(deps) {
         .map(([method, total]) => ({ method, total }))
         .sort((a, b) => b.total - a.total);
 
-      // Group payments by property.
+      // Group the filtered payments by property.
       const byProperty = {};
-      for (const p of allPayments) {
+      for (const p of filteredPayments) {
         const key = p.property_id;
         if (!byProperty[key]) {
           byProperty[key] = {

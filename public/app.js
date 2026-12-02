@@ -4144,6 +4144,7 @@ const revenue = {
   _from: null,
   _to: null,
   _filterId: 'all',
+  _renderSeq: 0,
   actions() {
     return [
       el('button', { class: 'btn btn-ghost',
@@ -4152,15 +4153,18 @@ const revenue = {
   },
   async render(host) {
     this._host = host;
+    const seq = ++this._renderSeq;
     host.innerHTML = '<div class="page-loading">Memuat pendapatan…</div>';
     try {
       const qs = [];
       if (this._from) qs.push(`from=${this._from}`);
       if (this._to)   qs.push(`to=${this._to}`);
       const data = await api(`/api/revenue${qs.length ? `?${qs.join('&')}` : ''}`);
+      if (seq !== this._renderSeq) return;
       host.innerHTML = '';
 
       const s = data.stats;
+      const breakdown = revenueBreakdown(data.payments);
 
       // ----- Top stat cards (absolute, not affected by filter) -----
       const stats = el('div', { class: 'stats' }, [
@@ -4176,7 +4180,6 @@ const revenue = {
       ]);
       host.appendChild(stats);
 
-      // ----- Filter tabs for payment history -----
       const tabs = el('div', { class: 'sub-tabs', style: { marginTop: '14px' } },
         [
           ['all',       'Semua waktu'],
@@ -4184,29 +4187,24 @@ const revenue = {
           ['this_year', 'Tahun ini'],
           ['custom',    'Rentang…'],
         ].map(([id, label]) =>
-          el('div', {
+          el('button', {
+            type: 'button',
             class: `sub-tab ${this._filterId === id ? 'is-active' : ''}`,
             onclick: () => this._applyFilter(id, host),
           }, label)));
       host.appendChild(tabs);
 
-      // ----- Outstanding rentals card -----
-      host.appendChild(outstandingRentalsCard(data, () => this.render(host)));
-
-      // ----- Payment history -----
       host.appendChild(paymentHistoryCard(data, this._currentFilterLabel(), () => this.render(host)));
 
-      // ----- Breakdowns -----
       const grid = el('div', { class: 'dashboard-grid', style: { marginTop: '14px' } }, [
-        breakdownCard('Per metode pembayaran',
-          data.by_method.map((m) => ({ label: m.method, total: m.total })),
-          s.total_all_time),
-        breakdownCard('Per properti',
-          data.by_property.map((p) => ({ label: p.property_name, total: p.total, sub: `${p.count} pembayaran` })),
-          s.total_all_time),
+        breakdownCard('Per metode pembayaran', breakdown.methods, s.total_filtered),
+        breakdownCard('Per properti', breakdown.properties, s.total_filtered),
       ]);
       host.appendChild(grid);
+
+      host.appendChild(outstandingRentalsCard(data, () => this.render(host)));
     } catch (e) {
+      if (seq !== this._renderSeq) return;
       host.innerHTML = `<div class="empty" style="color:var(--bad)">${escapeHtml(e.message)}</div>`;
     }
   },
@@ -4381,6 +4379,30 @@ function paymentHistoryRow(p, refresh) {
       }, 'Hapus'),
     ]),
   ]);
+}
+
+function revenueBreakdown(payments) {
+  const byMethod = new Map();
+  const byProperty = new Map();
+  for (const p of payments || []) {
+    const amount = Number(p.amount) || 0;
+    const method = p.method || '(tanpa metode)';
+    byMethod.set(method, (byMethod.get(method) || 0) + amount);
+    const key = p.property_id != null ? String(p.property_id) : (p.property_name || '—');
+    if (!byProperty.has(key)) {
+      byProperty.set(key, { label: p.property_name || '—', total: 0, count: 0 });
+    }
+    const row = byProperty.get(key);
+    row.total += amount;
+    row.count += 1;
+  }
+  const methods = [...byMethod.entries()]
+    .map(([label, total]) => ({ label, total }))
+    .sort((a, b) => b.total - a.total);
+  const properties = [...byProperty.values()]
+    .map((p) => ({ label: p.label, total: p.total, sub: `${p.count} pembayaran` }))
+    .sort((a, b) => b.total - a.total);
+  return { methods, properties };
 }
 
 function breakdownCard(title, items, grandTotal) {
