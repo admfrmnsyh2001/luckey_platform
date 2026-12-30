@@ -474,6 +474,7 @@ app.use(
     mailer,
     uploadsDir,
     env: process.env,
+    adminPassword: ADMIN_PASSWORD,
     onCredentialsUpdated: syncLockSecret,
   })
 );

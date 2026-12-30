@@ -241,6 +241,16 @@ test('Skenario 21 · API rooms menyimpan room_type untuk pencarian tamu', async 
     slug: 'mstay-tebet',
   });
 
+  await t.test('POST /api/rooms tanpa tipe ditolak', async () => {
+    const res = await admin.post('/api/rooms', {
+      property_id: prop.body.data.id,
+      number: '100',
+      price_daily: 250000,
+    });
+    assert.equal(res.status, 400);
+    assert.match(res.body.error, /Tipe kamar wajib/i);
+  });
+
   await t.test('POST /api/rooms menyimpan room_type yang dikirim', async () => {
     const res = await admin.post('/api/rooms', {
       property_id: prop.body.data.id,

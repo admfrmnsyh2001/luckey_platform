@@ -371,6 +371,7 @@ button { font: inherit; }
 .bridge-restart-item .bridge-status-dot.is-on { background: #16a34a; box-shadow: none; }
 .bridge-restart-item .bridge-status-dot.is-off { background: #ef4444; box-shadow: none; }
 .bridge-restart-item .btn { font-weight: 600; }
+.bridge-restart-item .bridge-alias { font-weight: 650; }
 .bridge-status-dot {
   width: 9px;
   height: 9px;
@@ -552,6 +553,7 @@ button { font: inherit; }
 }
 .icon-btn:hover { background: var(--surface-2); }
 .nav-toggle { display: none; }
+.sidebar-backdrop { display: none; }
 
 .page {
   padding: 28px 32px 60px;
@@ -1782,10 +1784,33 @@ body.theme-luckey .pin-chip:hover { background: #bbf7d0; }
     transition: transform 0.18s ease;
   }
   .sidebar.is-open { transform: translateX(0); }
+  .sidebar-backdrop.is-open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+  }
   .main { grid-column: 1; }
   .nav-toggle { display: inline-flex; }
   .page { padding: 16px 14px 48px; }
   .topbar { padding: 12px 14px; }
+  .property-card-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .property-card-info { min-width: 0; }
+  .property-card-head .card-actions {
+    flex-wrap: wrap;
+  }
+  .property-card-head .card-actions .btn {
+    white-space: nowrap;
+  }
   .card,
   .list,
   .booking-row,

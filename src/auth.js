@@ -202,4 +202,4 @@ function createAuth({
   };
 }
 
-module.exports = { createAuth, scryptHash, scryptVerify };
+module.exports = { createAuth, scryptHash, scryptVerify, secureEqual: matches };

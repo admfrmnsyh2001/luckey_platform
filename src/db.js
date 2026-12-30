@@ -287,6 +287,7 @@ function openDb(dbPath) {
       status_json  TEXT,
       health_json  TEXT,
       health_at    INTEGER,
+      alias        TEXT,
       updated_at   INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS bridge_events (
@@ -928,6 +929,7 @@ class Store {
   constructor(dbPath) {
     this.db = openDb(dbPath);
     migrateAddColumn(this.db, 'bridge_events', 'payload_json', 'TEXT');
+    migrateAddColumn(this.db, 'bridge_gateway_state', 'alias', 'TEXT');
   }
 
   // ---------- Simplo Bridge telemetry ----------
@@ -1031,6 +1033,49 @@ class Store {
       .prepare(`SELECT * FROM bridge_gateway_state WHERE gateway_id = ?`)
       .get(String(gatewayId || ''));
     return row ? presentBridgeSnapshot(row) : null;
+  }
+
+  /** gateway_id → alias tampilan. Kosong tidak ikut. */
+  bridgeAliasMap() {
+    const rows = this.db
+      .prepare(
+        `SELECT gateway_id, alias FROM bridge_gateway_state
+         WHERE alias IS NOT NULL AND trim(alias) != ''`
+      )
+      .all();
+    return new Map(rows.map((r) => [r.gateway_id, r.alias]));
+  }
+
+  /** Simpan nama tampilan. `null` / string kosong menghapus alias. */
+  setBridgeAlias(gatewayId, alias) {
+    const id = String(gatewayId || '').trim();
+    const now = Date.now();
+    const name = alias == null || String(alias).trim() === '' ? null : String(alias).trim();
+    this.db
+      .prepare(
+        `INSERT INTO bridge_gateway_state (gateway_id, alias, updated_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(gateway_id) DO UPDATE SET
+           alias = excluded.alias,
+           updated_at = excluded.updated_at`
+      )
+      .run(id, name, now);
+    return name;
+  }
+
+  /** Hapus snapshot dan riwayat log satu gateway. Tidak menyentuh smartlock. */
+  deleteBridge(gatewayId) {
+    const id = String(gatewayId || '').trim();
+    const tx = this.db.transaction(() => {
+      const events = this.db
+        .prepare('DELETE FROM bridge_events WHERE gateway_id = ?')
+        .run(id);
+      const state = this.db
+        .prepare('DELETE FROM bridge_gateway_state WHERE gateway_id = ?')
+        .run(id);
+      return { events: events.changes, state: state.changes };
+    });
+    return tx();
   }
 
   /**

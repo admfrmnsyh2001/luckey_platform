@@ -134,7 +134,7 @@ function inertClient() {
  * Nyalakan aplikasi lengkap di port ephemeral.
  * @returns {Promise<object>} harness dengan baseUrl, store, mock, dan close()
  */
-async function startTestApp({ gateway, mailer, midtrans } = {}) {
+async function startTestApp({ gateway, mailer, midtrans, mqttTransport } = {}) {
   const store = new Store(':memory:');
   store.ensureOperatorsSeeded({
     defaultPasswordHash: scryptHash('luckey123'),
@@ -188,12 +188,20 @@ async function startTestApp({ gateway, mailer, midtrans } = {}) {
       tuya: inertClient(),
       ttlock: inertClient(),
       ttlockBle: inertClient(),
-      mqttTransport: { isConfigured: () => false, connected: false, config: {} },
+      mqttTransport: mqttTransport || {
+        isConfigured: () => false,
+        connected: false,
+        config: {},
+        getStatus() {
+          return { configured: false, connected: false, gateways: [] };
+        },
+      },
       midtrans: mocks.midtrans,
       gateway: mocks.gateway,
       mailer: mocks.mailer,
       uploadsDir,
-      env: { ...process.env, NODE_ENV: 'test' },
+      adminPassword: ADMIN_PASSWORD,
+      env: { ...process.env, NODE_ENV: 'test', ADMIN_PASSWORD },
       onCredentialsUpdated: () => {},
     })
   );

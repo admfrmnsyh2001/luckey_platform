@@ -368,6 +368,22 @@ class MqttTransport extends EventEmitter {
     return [this.config.topicPrefix, ...segments].join('/');
   }
 
+  /**
+   * Lepas bridge dari daftar live. Payload retained kosong menghapus
+   * status terakhir di broker, supaya subscribe ulang tidak memunculkan
+   * gateway ini lagi. Kalau ESP32 yang sama nanti publish, ia masuk lagi.
+   */
+  async forgetGateway(gatewayId) {
+    const id = String(gatewayId || '').trim();
+    if (!id) throw new Error('gateway_id wajib');
+    if (!this.client || !this.connected) {
+      throw new Error('MQTT belum terhubung ke broker');
+    }
+    const topic = this.topicFor('gw', id, 'status');
+    await this.publish(topic, '', { qos: 1, retain: true });
+    this.gateways.delete(id);
+  }
+
   _onGatewayStatus(topic, payload) {
     // <prefix>/gw/<gwid>/status
     const gwid = topic.split('/').slice(-2, -1)[0];

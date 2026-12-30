@@ -515,8 +515,8 @@ const properties = {
 
 function propertyCard(p, refresh) {
   const card = el('div', { class: 'card' }, [
-    el('div', { class: 'card-head' }, [
-      el('div', {}, [
+    el('div', { class: 'card-head property-card-head' }, [
+      el('div', { class: 'property-card-info' }, [
         el('h3', { class: 'card-title' }, [
           p.name,
           el('span', { class: 'badge badge-mute', style:{marginLeft:'10px'} }, `${p.room_count} kamar`),
@@ -860,17 +860,35 @@ async function disableGateReader(property, refresh) {
   } catch (e) { toast(e.message, 'bad'); }
 }
 
+const ROOM_TYPE_OPTIONS = [
+  { value: 'standard', label: 'Standar Room' },
+  { value: 'superior', label: 'Superior Room' },
+  { value: 'deluxe', label: 'Deluxe Room' },
+  { value: 'single', label: 'Single Room' },
+  { value: 'family', label: 'Family Room' },
+];
+
+function roomTypeOptionLabel(type) {
+  const key = String(type || '').trim().toLowerCase();
+  const found = ROOM_TYPE_OPTIONS.find((opt) => opt.value === key);
+  return found ? found.label : (key || '');
+}
+
 function roomRow(r, p, refresh) {
   const priceParts = [];
   if (r.price_daily != null)
     priceParts.push(el('span', {}, [el('strong', {}, 'Harian: '), fmtRupiah(r.price_daily)]));
   if (r.discount_percent)
     priceParts.push(el('span', {}, [el('strong', {}, 'Diskon: '), `${r.discount_percent}%`]));
+  const typeLabel = roomTypeOptionLabel(r.room_type);
 
   return el('div', { class: 'row' }, [
     el('div', { class: 'row-info' }, [
       el('div', { class: 'row-title' }, [
         el('span', {}, `Kamar ${r.number}`),
+        typeLabel
+          ? el('span', { class: 'badge badge-info' }, typeLabel)
+          : el('span', { class: 'badge badge-warn' }, 'tanpa tipe'),
         r.name ? el('span', { class: 'badge badge-mute' }, r.name) : null,
         r.lock_device_id
           ? el('span', { class: 'badge badge-good' }, [el('span',{class:'dot'}), 'lock terpasang'])
@@ -1002,6 +1020,18 @@ function openRoomForm(property, existing, refresh) {
         el('input', { name: 'name', value: data.name || '', maxlength: 64 }),
       ]),
     ]),
+    el('label', {}, [
+      'Tipe kamar',
+      el('select', { name: 'room_type', required: true }, [
+        el('option', { value: '' }, 'Pilih tipe'),
+        ...ROOM_TYPE_OPTIONS.map((opt) => el('option', {
+          value: opt.value,
+          selected: String(data.room_type || '').toLowerCase() === opt.value,
+        }, opt.label)),
+      ]),
+    ]),
+    el('div', { class: 'hint' },
+      'Tipe ini yang dihitung sebagai stok di halaman booking. Nama/label hanya catatan internal.'),
     el('div', { class: 'section-title', style: { marginTop: '4px' } }, 'Harga & Diskon (Rp)'),
     el('div', { class: 'hint' },
       'Diskon persen memotong harga harian yang dilihat dan dibayar tamu. Kosongkan kalau tidak ada diskon.'),
@@ -1037,10 +1067,12 @@ function openRoomForm(property, existing, refresh) {
             number: (fd.get('number') || '').trim(),
             name: (fd.get('name') || '').trim() || null,
             notes: (fd.get('notes') || '').trim() || null,
+            room_type: (fd.get('room_type') || '').trim(),
             price_daily:      readPrice(fd, 'price_daily'),
             discount_percent: String(fd.get('discount_percent') || '').trim(),
           };
           if (!body.number) return toast('Nomor kamar wajib', 'bad');
+          if (!body.room_type) return toast('Tipe kamar wajib', 'bad');
           if (body.price_daily === null) {
             return toast('Harga harus angka >= 0', 'bad');
           }
@@ -1206,7 +1238,7 @@ function renderBridgeStatusBadge(badge, status, errMsg) {
     state = 'online';
     const ids = (status.gateways || [])
       .filter((g) => g.status === 'online')
-      .map((g) => g.gateway_id)
+      .map((g) => bridgeDisplayName(g))
       .filter(Boolean);
     // Topbar: teks pendek biar tidak merusak layout. Detail di title/tooltip.
     label = 'Bridge online';
@@ -1216,7 +1248,7 @@ function renderBridgeStatusBadge(badge, status, errMsg) {
   } else {
     state = 'offline';
     label = 'Bridge offline';
-    const known = (status.gateways || []).map((g) => g.gateway_id).filter(Boolean);
+    const known = (status.gateways || []).map((g) => bridgeDisplayName(g)).filter(Boolean);
     title = known.length
       ? `Gateway offline: ${known.join(', ')}`
       : 'Belum ada ESP32 gateway yang publish ke broker';
@@ -1245,6 +1277,11 @@ function renderBridgeStatusBadge(badge, status, errMsg) {
   if (list) renderBridgeRestartList(list, status && status.gateways);
 }
 
+function bridgeDisplayName(g) {
+  const alias = g && g.alias && String(g.alias).trim();
+  return alias || (g && g.gateway_id) || '';
+}
+
 function renderBridgeRestartList(host, gateways) {
   host.innerHTML = '';
   const rows = Array.isArray(gateways) ? gateways : [];
@@ -1253,21 +1290,33 @@ function renderBridgeRestartList(host, gateways) {
     const online = g.status === 'online';
     const id = g.gateway_id;
     if (!id) continue;
-    host.appendChild(el('div', { class: 'bridge-restart-item' }, [
+    const alias = g.alias && String(g.alias).trim();
+    host.appendChild(el('div', {
+      class: 'bridge-restart-item',
+      title: alias ? id : 'Simplo Bridge',
+    }, [
       el('span', {
         class: `bridge-status-dot ${online ? 'is-on' : 'is-off'}`,
       }),
-      el('span', { class: 'mono' }, id),
+      el('span', { class: alias ? 'bridge-alias' : 'mono' }, alias || id),
       el('span', {
         class: 'badge',
         style: { fontSize: '11px' },
       }, online ? 'ONLINE' : 'OFFLINE'),
+      ...(isPlatformAdmin() ? [
+        el('button', {
+          class: 'btn btn-sm btn-ghost',
+          type: 'button',
+          title: `Edit alias ${id}`,
+          onclick: () => editBridgeAlias(g, () => smartlocks._pollBridgeStatus()),
+        }, 'Alias'),
+      ] : []),
       el('button', {
         class: 'btn btn-sm',
         type: 'button',
         disabled: online ? null : 'disabled',
         title: online
-          ? `Restart ESP32 ${id}`
+          ? `Restart ESP32 ${alias || id}`
           : 'Bridge offline — restart jarak jauh tidak terkirim',
         onclick: () => rebootBridge(id),
       }, 'Restart'),
@@ -4571,7 +4620,7 @@ const settings = {
       const renderMqtt = async () => {
         try {
           const s = await api('/api/mqtt/status');
-          renderMqttStatusPanel(mqttPanel, s);
+          renderMqttStatusPanel(mqttPanel, s, { onRefresh: renderMqtt });
         } catch (e) {
           mqttPanel.innerHTML = `<div class="empty" style="color:var(--bad)">MQTT status error: ${escapeHtml(e.message)}</div>`;
         }
@@ -4899,7 +4948,133 @@ function openBridgeLogModal(gatewayId) {
   load();
 }
 
-function renderMqttStatusPanel(host, status) {
+function editBridgeAlias(g, onRefresh) {
+  const id = g && g.gateway_id;
+  if (!id) return;
+  const input = el('input', {
+    type: 'text',
+    name: 'alias',
+    maxlength: '40',
+    value: (g.alias && String(g.alias).trim()) || '',
+    placeholder: 'Mis. Lantai 2',
+    autocomplete: 'off',
+  });
+  const err = el('div', {
+    class: 'field-hint',
+    style: { color: 'var(--bad)', minHeight: '1.2em' },
+  }, '');
+  const form = el('form', { class: 'form', onsubmit: (e) => e.preventDefault() }, [
+    el('p', { style: { marginTop: '0' } }, [
+      'Nama ini yang tampil di menu Smartlock, bukan device ID. Kosongkan untuk memakai ID lagi.',
+    ]),
+    el('p', { class: 'field-hint', style: { marginTop: '0' } }, [
+      'Device ID: ',
+      el('span', { class: 'mono' }, id),
+    ]),
+    el('label', {}, ['Alias', input]),
+    err,
+  ]);
+  let pending = false;
+  const { close } = openModal({
+    title: 'Edit alias bridge',
+    body: form,
+    footer: [
+      el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => close() }, 'Batal'),
+      el('button', { class: 'btn btn-primary', type: 'button', onclick: () => submit() }, 'Simpan'),
+    ],
+  });
+  input.focus();
+  input.select();
+  input.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      submit();
+    }
+  });
+
+  async function submit() {
+    if (pending) return;
+    pending = true;
+    err.textContent = '';
+    try {
+      await api(`/api/mqtt/gateways/${encodeURIComponent(id)}/alias`, {
+        method: 'PATCH',
+        body: { alias: input.value },
+      });
+      close();
+      toast(input.value.trim() ? 'Alias disimpan' : 'Alias dihapus');
+      if (typeof onRefresh === 'function') await onRefresh();
+    } catch (e) {
+      pending = false;
+      err.textContent = e.message || 'Gagal menyimpan alias';
+      input.focus();
+    }
+  }
+}
+
+function removeOfflineBridge(gatewayId, onRefresh) {
+  const input = el('input', {
+    type: 'password',
+    name: 'password',
+    autocomplete: 'current-password',
+    placeholder: 'Password login akun ini',
+  });
+  const err = el('div', {
+    class: 'field-hint',
+    style: { color: 'var(--bad)', minHeight: '1.2em' },
+  }, '');
+  const form = el('form', { class: 'form', onsubmit: (e) => e.preventDefault() }, [
+    el('p', { style: { marginTop: '0' } },
+      `Bridge ${gatewayId} akan dihapus dari daftar. ` +
+      'Kalau ESP32 ini nanti menyala lagi, bridge akan muncul kembali.'),
+    el('label', {}, ['Password', input]),
+    err,
+  ]);
+  let pending = false;
+  const { close } = openModal({
+    title: `Hapus bridge ${gatewayId}?`,
+    body: form,
+    footer: [
+      el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => close() }, 'Batal'),
+      el('button', { class: 'btn btn-danger', type: 'button', onclick: () => submit() }, 'Hapus'),
+    ],
+  });
+  input.focus();
+  input.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      submit();
+    }
+  });
+
+  async function submit() {
+    if (pending) return;
+    const password = input.value;
+    if (!password) {
+      err.textContent = 'Password wajib diisi';
+      input.focus();
+      return;
+    }
+    pending = true;
+    err.textContent = '';
+    try {
+      await api(`/api/mqtt/gateways/${encodeURIComponent(gatewayId)}`, {
+        method: 'DELETE',
+        body: { password },
+      });
+      close();
+      toast(`Bridge ${gatewayId} dihapus`);
+      if (typeof onRefresh === 'function') await onRefresh();
+    } catch (e) {
+      pending = false;
+      err.textContent = e.message || 'Gagal menghapus bridge';
+      input.focus();
+      input.select();
+    }
+  }
+}
+
+function renderMqttStatusPanel(host, status, { onRefresh } = {}) {
   host.innerHTML = '';
   const stateColor = !status.configured ? 'var(--text-mute)'
     : status.connected ? 'var(--good)' : 'var(--bad)';
@@ -4949,12 +5124,13 @@ function renderMqttStatusPanel(host, status) {
       list.appendChild(el('div', { class: 'row', style: { padding: '8px 16px' } }, [
         el('div', { class: 'row-info' }, [
           el('div', { class: 'row-title' }, [
-            el('span', { class: 'mono' }, g.gateway_id),
+            el('span', { class: g.alias ? '' : 'mono' }, bridgeDisplayName(g)),
             el('span', { class: 'badge',
               style: { fontSize: '11px', color, background: 'rgba(0,0,0,0.04)' } },
               (g.status || '?').toUpperCase()),
           ]),
           el('div', { class: 'row-sub' }, [
+            g.alias ? el('span', { class: 'mono' }, g.gateway_id) : null,
             g.wifi_rssi != null ? el('span', {}, `WiFi: ${g.wifi_rssi} dBm`) : null,
             g.wifi_ip ? el('span', {}, `IP ${g.wifi_ip}`) : null,
             g.eth_ip ? el('span', {}, `LAN ${g.eth_ip}`) : null,
@@ -4970,6 +5146,11 @@ function renderMqttStatusPanel(host, status) {
           el('button', {
             class: 'btn btn-sm btn-ghost',
             type: 'button',
+            onclick: () => editBridgeAlias(g, onRefresh),
+          }, 'Edit alias'),
+          el('button', {
+            class: 'btn btn-sm btn-ghost',
+            type: 'button',
             onclick: () => openBridgeLogModal(g.gateway_id),
           }, 'Log'),
           el('button', {
@@ -4981,6 +5162,13 @@ function renderMqttStatusPanel(host, status) {
               : 'Bridge offline — restart jarak jauh tidak terkirim',
             onclick: () => rebootBridge(g.gateway_id),
           }, 'Restart'),
+          ...(g.status === 'offline' ? [
+            el('button', {
+              class: 'btn btn-sm btn-danger',
+              type: 'button',
+              onclick: () => removeOfflineBridge(g.gateway_id, onRefresh),
+            }, 'Hapus'),
+          ] : []),
           ...(isOnline ? [
             el('button', {
               class: 'btn btn-sm btn-primary',
@@ -6013,14 +6201,31 @@ function navigate() {
   }
   page.render($('#page-content'));
   // Close mobile sidebar
-  $('#sidebar').classList.remove('is-open');
+  setSidebarOpen(false);
+}
+
+function setSidebarOpen(open) {
+  $('#sidebar').classList.toggle('is-open', open);
+  $('#sidebar-backdrop').classList.toggle('is-open', open);
 }
 
 window.addEventListener('hashchange', navigate);
 
 // Sidebar toggle (mobile)
 $('#nav-toggle').addEventListener('click', () => {
-  $('#sidebar').classList.toggle('is-open');
+  setSidebarOpen(!$('#sidebar').classList.contains('is-open'));
+});
+
+// Ketuk sisa halaman di kanan sidebar untuk menutupnya.
+$('#sidebar-backdrop').addEventListener('click', () => {
+  setSidebarOpen(false);
+});
+
+// Menu yang sedang aktif tidak mengubah hash, jadi sidebar mobile
+// tidak tertutup lewat navigate(). Ketukan menu tetap menutupnya.
+$('#nav').addEventListener('click', (ev) => {
+  if (!ev.target.closest('.nav-item')) return;
+  setSidebarOpen(false);
 });
 
 // Health probe — pings the dashboard endpoint so we know server reachable.

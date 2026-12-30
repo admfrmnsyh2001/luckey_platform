@@ -29,7 +29,7 @@ const { isValidLockEventMs } = require('./lock-event-time');
     parseNavJson,
     WORKSPACE_SETTINGS_PLATFORMS,
   } = require('./permissions');
-  const { scryptHash } = require('./auth');
+  const { scryptHash, scryptVerify, secureEqual } = require('./auth');
 const { applyBookingMidtransStatus } = require('./customer-routes');
 const {
   withRentalPinLock,
@@ -84,6 +84,7 @@ function buildRouter(deps) {
     uploadsDir,
     env = process.env,
     onCredentialsUpdated,
+    adminPassword = env.ADMIN_PASSWORD || 'admin1234',
   } = deps;
   const mailer = deps.mailer || require('./mail').createMailer(env);
   const r = express.Router();
@@ -181,6 +182,57 @@ function buildRouter(deps) {
     if (!can(req.session || {}, perm)) {
       forbid('Anda tidak punya izin untuk aksi ini');
     }
+  }
+
+  /** Password akun yang sedang login. Salah → 403, supaya sesi tidak ikut putus. */
+  function assertCurrentPassword(req, password) {
+    if (typeof password !== 'string' || password.length === 0) {
+      const e = new Error('Password wajib diisi');
+      e.status = 400;
+      throw e;
+    }
+    const session = req.session || {};
+    let ok = false;
+    if (isPlatformSession(session)) {
+      ok = secureEqual(password, adminPassword);
+    } else if (session.userId) {
+      const user = store.getOperatorUser(session.userId);
+      ok = Boolean(user && scryptVerify(password, user.password_hash));
+    }
+    if (!ok) {
+      const e = new Error('Password salah');
+      e.status = 403;
+      throw e;
+    }
+  }
+
+  function annotateGatewayAliases(status) {
+    if (!status) return status;
+    const aliases = store.bridgeAliasMap();
+    return {
+      ...status,
+      gateways: (status.gateways || []).map((g) => ({
+        ...g,
+        alias: aliases.get(g.gateway_id) || null,
+      })),
+    };
+  }
+
+  function normalizeBridgeAlias(raw) {
+    if (raw == null) return null;
+    const name = String(raw).trim().replace(/\s+/g, ' ');
+    if (!name) return null;
+    if (name.length > 40) {
+      const e = new Error('Alias maksimal 40 karakter');
+      e.status = 400;
+      throw e;
+    }
+    if (/[\u0000-\u001f]/.test(name)) {
+      const e = new Error('Alias tidak valid');
+      e.status = 400;
+      throw e;
+    }
+    return name;
   }
 
   /** Rental row aman untuk FE: operator tidak dapat nilai PIN. */
@@ -1037,7 +1089,7 @@ function buildRouter(deps) {
         priceMonthly,
         priceYearly,
         discountPercent: discount_percent,
-        roomType: room_type ?? roomType ?? null,
+        roomType: normalizeRoomType(room_type ?? roomType, { required: true }),
       });
     })
   );
@@ -1113,7 +1165,7 @@ function buildRouter(deps) {
       if ('price_yearly'  in body) patch.priceYearly  = normalizeRoomPrice(body.price_yearly, 'price_yearly');
       if ('discount_percent' in body) patch.discountPercent = body.discount_percent;
       if ('room_type' in body || 'roomType' in body) {
-        patch.roomType = body.room_type ?? body.roomType ?? null;
+        patch.roomType = normalizeRoomType(body.room_type ?? body.roomType, { required: true });
       }
       if ('bookable' in body) patch.bookable = body.bookable;
       return store.updateRoom(Number(req.params.id), patch);
@@ -1246,9 +1298,11 @@ function buildRouter(deps) {
       };
     }
     const s = mqttTransport.getStatus();
+    const aliases = store.bridgeAliasMap();
     const allGateways = (s.gateways || []).map((g) => ({
       gateway_id: g.gateway_id,
       status: g.status,
+      alias: aliases.get(g.gateway_id) || null,
     }));
     const platform = isPlatformSession(req.session || {});
     const gateways = platform
@@ -2651,9 +2705,9 @@ function buildRouter(deps) {
         (a, b) => b.total - a.total
       );
 
-      // Compute outstanding for every rental. Auto-pick scheme (longest
-      // eligible with set price) — operator can override per-rental in
-      // the Billing dialog later. Skip rentals where no price is set.
+      // Piutang harian: tagihan = malam check-in s/d checkout × harga
+      // setelah diskon. Tidak menambah hari setelah checkout.
+      // Pembayaran yang sudah tercatat tidak diubah.
       const rentals = store.listRentals({ operatorId });
       const allPaymentsRaw = store.listPaymentsDetailed({ operatorId });
       const paymentsByRental = new Map();
@@ -2666,7 +2720,7 @@ function buildRouter(deps) {
 
       const billedRentals = rentals.map((rt) => {
         const payments = paymentsByRental.get(rt.id) || [];
-        const billing = computeBilling(rt, payments, null);
+        const charge = dailyStayCharge(rt, payments);
         return {
           rental_id: rt.id,
           tenant_id: rt.tenant_id,
@@ -2677,16 +2731,19 @@ function buildRouter(deps) {
           start_at: rt.start_at,
           end_at: rt.end_at,
           rental_status: rt.status,
-          duration_days: billing.duration.days,
-          active_scheme: billing.active_scheme,
-          total: billing.total,
-          total_paid: billing.total_paid,
-          outstanding: billing.payable_outstanding,
-          payment_status: billing.payment_status,
+          duration_days: charge.nights,
+          active_scheme: 'daily',
+          total: charge.total,
+          total_paid: charge.totalPaid,
+          outstanding: charge.outstanding,
+          payment_status: charge.payment_status,
         };
       });
 
-      const outstandingRentals = billedRentals
+      const openRentals = billedRentals.filter(
+        (b) => b.rental_status !== 'cancelled'
+      );
+      const outstandingRentals = openRentals
         .filter((b) => b.outstanding > 0 && b.total > 0)
         .sort((a, b) => b.outstanding - a.outstanding);
 
@@ -2694,7 +2751,7 @@ function buildRouter(deps) {
         (a, b) => a + b.outstanding,
         0
       );
-      const noPriceRentals = billedRentals.filter(
+      const noPriceRentals = openRentals.filter(
         (b) => b.payment_status === 'no_price'
       );
 
@@ -2711,13 +2768,13 @@ function buildRouter(deps) {
           count_payments: allPayments.length,
           count_payments_filtered: filteredPayments.length,
           count_rentals: rentals.length,
-          count_rentals_unpaid: billedRentals.filter(
+          count_rentals_unpaid: openRentals.filter(
             (b) => b.payment_status === 'unpaid'
           ).length,
-          count_rentals_partial: billedRentals.filter(
+          count_rentals_partial: openRentals.filter(
             (b) => b.payment_status === 'partial'
           ).length,
-          count_rentals_paid: billedRentals.filter(
+          count_rentals_paid: openRentals.filter(
             (b) => b.payment_status === 'paid'
           ).length,
           count_rentals_no_price: noPriceRentals.length,
@@ -2910,7 +2967,90 @@ function buildRouter(deps) {
       if (!mqttTransport) {
         return { configured: false, connected: false, gateways: [] };
       }
-      return mqttTransport.getStatus();
+      return annotateGatewayAliases(mqttTransport.getStatus());
+    })
+  );
+
+  // Nama tampilan bridge. Device ID tetap ada; alias yang dilihat di Smartlock.
+  r.patch(
+    '/api/mqtt/gateways/:gateway_id/alias',
+    wrap(async (req) => {
+      assertCan(req, 'settings:workspace');
+      const gatewayId = decodeURIComponent(String(req.params.gateway_id || '')).trim();
+      if (!/^[A-Za-z0-9._-]{1,64}$/.test(gatewayId)) {
+        const e = new Error('gateway_id tidak valid');
+        e.status = 400;
+        throw e;
+      }
+      const body = req.body || {};
+      if (body.alias != null && typeof body.alias !== 'string') {
+        const e = new Error('Alias harus teks');
+        e.status = 400;
+        throw e;
+      }
+      const alias = normalizeBridgeAlias(body.alias);
+      if (!mqttTransport || typeof mqttTransport.getStatus !== 'function') {
+        const e = new Error('MQTT belum dikonfigurasi');
+        e.status = 409;
+        throw e;
+      }
+      const listed = annotateGatewayAliases(mqttTransport.getStatus());
+      const gw = (listed.gateways || []).find((g) => g.gateway_id === gatewayId);
+      if (!gw) {
+        const e = new Error('Bridge tidak ada di daftar');
+        e.status = 404;
+        throw e;
+      }
+      const saved = store.setBridgeAlias(gatewayId, alias);
+      return { gateway_id: gatewayId, alias: saved };
+    })
+  );
+
+  // Hapus bridge offline dari daftar. Retained status di broker ikut
+  // dikosongkan supaya gateway tidak muncul lagi setelah server restart.
+  // Butuh password akun yang sedang login.
+  r.delete(
+    '/api/mqtt/gateways/:gateway_id',
+    wrap(async (req) => {
+      assertCan(req, 'settings:workspace');
+      assertCurrentPassword(req, (req.body || {}).password);
+      const gatewayId = decodeURIComponent(String(req.params.gateway_id || '')).trim();
+      if (!/^[A-Za-z0-9._-]{1,64}$/.test(gatewayId)) {
+        const e = new Error('gateway_id tidak valid');
+        e.status = 400;
+        throw e;
+      }
+      if (!mqttTransport || typeof mqttTransport.getStatus !== 'function') {
+        const e = new Error('MQTT belum dikonfigurasi');
+        e.status = 409;
+        throw e;
+      }
+      const listed = mqttTransport.getStatus();
+      const gw = (listed.gateways || []).find((g) => g.gateway_id === gatewayId);
+      if (!gw) {
+        const e = new Error('Bridge tidak ada di daftar');
+        e.status = 404;
+        throw e;
+      }
+      if (gw.status !== 'offline') {
+        const e = new Error('Hanya bridge offline yang bisa dihapus');
+        e.status = 409;
+        throw e;
+      }
+      if (typeof mqttTransport.forgetGateway !== 'function') {
+        const e = new Error('MQTT belum terhubung ke broker');
+        e.status = 409;
+        throw e;
+      }
+      try {
+        await mqttTransport.forgetGateway(gatewayId);
+      } catch (err) {
+        const e = new Error(err.message || 'Gagal menghapus status bridge di broker');
+        e.status = 409;
+        throw e;
+      }
+      const removed = store.deleteBridge(gatewayId);
+      return { deleted: true, gateway_id: gatewayId, ...removed };
     })
   );
 
@@ -3246,6 +3386,24 @@ function buildRouter(deps) {
 // ----- helpers -----
 
 /** Validasi harga kamar di batas API: angka terbatas, non-negatif, atau null untuk clear. */
+const ROOM_TYPES = ['standard', 'superior', 'deluxe', 'single', 'family'];
+
+function normalizeRoomType(raw, { required = false } = {}) {
+  const key = raw == null ? '' : String(raw).trim().toLowerCase();
+  if (!key) {
+    if (!required) return null;
+    const e = new Error('Tipe kamar wajib diisi');
+    e.status = 400;
+    throw e;
+  }
+  if (!ROOM_TYPES.includes(key)) {
+    const e = new Error('Tipe kamar tidak dikenal. Pilih Standar, Superior, Deluxe, Single, atau Family.');
+    e.status = 400;
+    throw e;
+  }
+  return key;
+}
+
 function normalizeRoomPrice(raw, fieldName = 'price') {
   if (raw === undefined) return undefined;
   if (raw === null || raw === '') return null;
@@ -3710,6 +3868,33 @@ function billingSummaryForRental(rental) {
     billing_paid_through_at: b.paid_through_at,
     billing_current_period_paid: b.current_period_paid,
   };
+}
+
+/**
+ * Tagihan menginap tertutup di checkout.
+ * Malam = jarak check-in ke checkout. Outstanding = tagihan − pembayaran
+ * yang sudah ada. Tidak membuka tagihan baru setelah tamu pergi.
+ */
+function dailyStayCharge(rental, payments) {
+  const seconds = Math.max(0, Number(rental.end_at) - Number(rental.start_at));
+  const nights = Math.max(1, Math.round(seconds / 86400));
+  const rate = discountedDailyRate(
+    rental.room_price_daily,
+    rental.room_discount_percent
+  );
+  const totalPaid = (payments || []).reduce(
+    (sum, p) => sum + (Number(p.amount) || 0),
+    0
+  );
+  const hasPrice = rental.room_price_daily != null && rate > 0;
+  const total = hasPrice ? rate * nights : 0;
+  const outstanding = hasPrice ? Math.max(0, total - totalPaid) : 0;
+  let payment_status = 'no_price';
+  if (hasPrice) {
+    payment_status =
+      outstanding <= 0 ? 'paid' : totalPaid <= 0 ? 'unpaid' : 'partial';
+  }
+  return { nights, rate, total, totalPaid, outstanding, payment_status };
 }
 
 function discountedDailyRate(priceDaily, discountPercent) {

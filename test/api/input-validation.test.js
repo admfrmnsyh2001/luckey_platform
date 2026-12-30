@@ -175,7 +175,12 @@ test('Validasi · tipe dan rentang angka pada harga kamar', async (t) => {
   const admin = await loginAdmin(h);
 
   const buatKamar = (number, priceDaily) =>
-    admin.post('/api/rooms', { property_id: 1, number, price_daily: priceDaily });
+    admin.post('/api/rooms', {
+      property_id: 1,
+      number,
+      price_daily: priceDaily,
+      room_type: 'standard',
+    });
 
   await t.test('harga teks/negatif/ekstrem ditolak 400', async () => {
     for (const [label, nilai] of [['teks', 'mahal'], ['negatif', -1], ['tak hingga', 1e308]]) {
