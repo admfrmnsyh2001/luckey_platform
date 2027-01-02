@@ -101,6 +101,64 @@ test('addPassCode kamar · PIN wajib terbaca di lock', async (t) => {
   });
 });
 
+test('lock 3206 · check-in tidak membaca daftar PIN', async (t) => {
+  const lockId = 'be3ac62a9dfb';
+
+  await t.test('ganti PIN 3206 langsung clear, tanpa baca daftar', async () => {
+    const lock = fakeRoomLock({ pins: ['111111'] });
+    const client = makeClient(lock);
+    let reads = 0;
+    client._readGuestPassCodesFromLock = async (l) => {
+      reads += 1;
+      return [...l.pins].map((password) => ({ password }));
+    };
+    client._settleBleAfterClear = async () => {};
+    await client._replaceGuestPassCode(lock, lockId, {
+      pin: '123456',
+      type: KeyboardPwdType.PWD_TYPE_PERIOD,
+      startStr: addArgs.startStr,
+      endStr: addArgs.endStr,
+      priority: 'room',
+    });
+    assert.equal(reads, 0);
+    assert.deepEqual(lock.calls, ['clear', 'add:123456']);
+    assert.ok(lock.pins.has('123456'));
+  });
+
+  await t.test('kamar lain tetap membaca daftar PIN sebelum clear', async () => {
+    const lock = fakeRoomLock({ pins: ['111111'] });
+    const client = makeClient(lock);
+    let reads = 0;
+    client._readGuestPassCodesFromLock = async (l) => {
+      reads += 1;
+      return [...l.pins].map((password) => ({ password }));
+    };
+    client._settleBleAfterClear = async () => {};
+    await client._replaceGuestPassCode(lock, 'e330194e63ea', {
+      pin: '123456',
+      type: KeyboardPwdType.PWD_TYPE_PERIOD,
+      startStr: addArgs.startStr,
+      endStr: addArgs.endStr,
+      priority: 'room',
+    });
+    assert.equal(reads, 2);
+    assert.deepEqual(lock.calls, ['clear', 'add:123456']);
+  });
+
+  await t.test('verifikasi 3206 memakai updatePassCode, tanpa baca daftar', async () => {
+    const lock = fakeRoomLock();
+    const client = makeClient(lock);
+    let reads = 0;
+    client._readGuestPassCodesFromLock = async () => {
+      reads += 1;
+      throw new Error('daftar PIN tidak boleh dibaca');
+    };
+    await client._addGuestPassCodeDirect(lock, lockId, addArgs);
+    assert.equal(reads, 0);
+    assert.ok(lock.pins.has('123456'));
+  });
+});
+
 test('cabut PIN kamar · PIN lama tidak boleh tetap aktif', async (t) => {
   await t.test('deletePassCode bohong SUCCESS → tetap tercabut via clear', async () => {
     const lock = fakeRoomLock({ fakeDeletes: true, pins: ['123456'] });

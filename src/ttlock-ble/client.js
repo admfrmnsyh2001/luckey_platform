@@ -1295,6 +1295,15 @@ class TTLockBleMqttClient {
     }).filter((p) => p.password && /^\d{4,6}$/.test(p.password));
   }
 
+  /**
+   * Lock kamar 3206 (`be3ac62a9dfb`) membalas daftar PIN dengan paket BLE
+   * yang tidak lengkap, lalu sesi putus sebelum PIN check-in ditulis.
+   * Untuk lock ini, baca daftar PIN dilewati. Kamar lain tetap membaca daftar.
+   */
+  _skipRoomPasscodeList(deviceId) {
+    return String(deviceId || '').toLowerCase() === 'be3ac62a9dfb';
+  }
+
   async _readGuestPassCodesFromLock(lock, { attempts = 3 } = {}) {
     if (
       typeof lock.getCustomPasscodesCommand !== 'function' &&
@@ -1342,10 +1351,12 @@ class TTLockBleMqttClient {
     return last;
   }
 
-  async _guestPassCodeExistsOnLock(lock, pin, { type, startStr, endStr } = {}) {
+  async _guestPassCodeExistsOnLock(lock, pin, { type, startStr, endStr, deviceId } = {}) {
     const target = String(pin);
-    const codes = await this._readGuestPassCodesFromLock(lock);
-    if (codes.some((p) => p.password === target)) return true;
+    if (!this._skipRoomPasscodeList(deviceId)) {
+      const codes = await this._readGuestPassCodesFromLock(lock);
+      if (codes.some((p) => p.password === target)) return true;
+    }
 
     if (
       type != null &&
@@ -1404,7 +1415,8 @@ class TTLockBleMqttClient {
     return delOk;
   }
 
-  async _noOtherGuestPassCodesOnLock(lock, pin) {
+  async _noOtherGuestPassCodesOnLock(lock, pin, deviceId) {
+    if (this._skipRoomPasscodeList(deviceId)) return false;
     const target = String(pin);
     const codes = await this._readGuestPassCodesFromLock(lock, { attempts: 2 });
     return !codes.some((p) => p.password && p.password !== target);
@@ -1593,7 +1605,11 @@ class TTLockBleMqttClient {
     pinsToRemove.delete(pin);
 
     const lockTypeByPin = new Map();
-    if (priority === 'room') {
+    if (priority === 'room' && this._skipRoomPasscodeList(deviceId)) {
+      this.logger.log(
+        `[ttlock-ble] skip baca daftar PIN device=${deviceId} — langsung clearPassCodes`
+      );
+    } else if (priority === 'room') {
       const onLock = await this._readGuestPassCodesFromLock(lock);
       for (const row of onLock) {
         if (!row.password) continue;
@@ -2178,7 +2194,7 @@ class TTLockBleMqttClient {
     const verifyRoomOrThrow = async (label) => {
       await this._settleBleAfterAdd(lock);
       await new Promise((r) => setTimeout(r, 600));
-      if (await this._guestPassCodeExistsOnLock(lock, pin, { type, startStr, endStr })) {
+      if (await this._guestPassCodeExistsOnLock(lock, pin, { type, startStr, endStr, deviceId })) {
         this.logger.log(
           `[ttlock-ble] addPassCode OK+verified (${label}) device=${deviceId} ` +
           `pin=*****${pin.slice(-2)}`
@@ -2250,7 +2266,7 @@ class TTLockBleMqttClient {
           `pin=*****${pin.slice(-2)}: ${firstVerifyErr.message}`
         );
         let retryLabel = 'retry';
-        if (!isGate && await this._noOtherGuestPassCodesOnLock(lock, pin)) {
+        if (!isGate && await this._noOtherGuestPassCodesOnLock(lock, pin, deviceId)) {
           await this._clearGuestPassCodes(lock, deviceId);
           await this._settleBleAfterClear(lock);
           retryLabel = 'retry+clear';
