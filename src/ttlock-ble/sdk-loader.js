@@ -743,6 +743,14 @@ try {
       const preferWriteWithResponse = RELIABLE_WRITE_CMDS.has(cmdType);
       const maxRetries = preferWriteWithResponse ? 3 : 2;
 
+      // checkRandom menjawab angka acak sekali pakai dari checkAdmin. Firmware
+      // kadang membalas SUKSES dengan byte CRC salah (tergantung isi balasan,
+      // mis. persen baterai). Kalau perintahnya dikirim ulang, lock menolak
+      // karena angkanya sudah terpakai → "Failed checkRandom response" padahal
+      // login pertama diterima. Jadi pakai balasan pertama; isinya tetap
+      // diperiksa (dekripsi AES + kode sukses) oleh pemanggil.
+      if (cmdType === CommandType.COMM_CHECK_RANDOM) ignoreCrc = true;
+
       const writePackets = async (chr, payload, withoutResponse) => {
         let index = 0;
         do {
